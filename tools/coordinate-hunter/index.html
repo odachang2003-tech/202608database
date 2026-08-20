@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>座標獵人 - 直角座標練習遊戲</title>
+  <style>
+    /* Google Fonts */
+    @import url('https://fonts.googleapis.com/css2?family=Architects+Daughter&family=Outfit:wght@300;400;600;700&family=Noto+Sans+TC:wght@400;700&display=swap');
+
+    :root {
+      --bg-color: #1e222b;
+      --chalkboard-green: #1b382b;
+      --chalk-white: #f5f6f8;
+      --chalk-orange: #ff8c32;
+      --chalk-yellow: #ffd369;
+      --chalk-red: #ff5c5c;
+      --chalk-blue: #4ea8de;
+      --font-handwritten: 'Architects Daughter', 'Noto Sans TC', sans-serif;
+      --font-ui: 'Outfit', 'Noto Sans TC', sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-color);
+      color: var(--chalk-white);
+      font-family: var(--font-ui);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      overflow-x: hidden;
+      padding: 20px;
+      background-image: 
+        radial-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 0),
+        radial-gradient(rgba(255, 255, 255, 0.02) 2px, transparent 0);
+      background-size: 16px 16px, 32px 32px;
+    }
+
+    /* Chalkboard Container */
+    .chalkboard {
+      background-color: var(--chalkboard-green);
+      border: 12px solid #5c4033; /* Wooden frame */
+      border-radius: 4px;
+      box-shadow: 
+        0 15px 35px rgba(0,0,0,0.5),
+        inset 0 0 100px rgba(0,0,0,0.8),
+        0 4px 0 #3d2a22;
+      width: 100%;
+      max-width: 1050px;
+      padding: 30px;
+      position: relative;
+      margin-bottom: 20px;
+    }
+
+    /* Chalkboard wooden ledge */
+    .chalkboard::after {
+      content: '';
+      position: absolute;
+      bottom: -20px;
+      left: -12px;
+      right: -12px;
+      height: 12px;
+      background: #4a3329;
+      border-radius: 2px;
+      box-shadow: 0 5px 10px rgba(0,0,0,0.4);
+      z-index: 10;
+    }
+
+    /* Title & Header */
+    header {
+      text-align: center;
+      margin-bottom: 25px;
+      border-bottom: 2px dashed rgba(255, 255, 255, 0.2);
+      padding-bottom: 15px;
+    }
+
+    h1 {
+      font-family: var(--font-handwritten);
+      font-size: 3rem;
+      color: var(--chalk-orange);
+      text-shadow: 0 0 5px rgba(255, 140, 50, 0.5);
+      letter-spacing: 2px;
+      display: inline-block;
+      position: relative;
+    }
+
+    h1::after {
+      content: '🏹';
+      position: absolute;
+      right: -45px;
+      top: 5px;
+      font-size: 2.2rem;
+      animation: bounce 2s infinite ease-in-out;
+    }
+
+    p.subtitle {
+      font-family: var(--font-handwritten);
+      font-size: 1.1rem;
+      color: var(--chalk-yellow);
+      margin-top: 5px;
+      opacity: 0.9;
+    }
+
+    /* Main Content Layout */
+    .game-area {
+      display: flex;
+      flex-direction: row;
+      gap: 40px;
+      justify-content: center;
+      align-items: flex-start;
+      flex-wrap: wrap;
+    }
+
+    /* Grid Area */
+    .grid-container {
+      position: relative;
+      background: rgba(0, 0, 0, 0.15);
+      padding: 20px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.05);
+    }
+
+    .grid-wrapper {
+      position: relative;
+      width: 440px;
+      height: 440px;
+    }
+
+    /* Grid Coordinates Label */
+    .axis-label {
+      position: absolute;
+      font-family: var(--font-handwritten);
+      font-size: 0.85rem;
+      color: rgba(255, 255, 255, 0.6);
+      pointer-events: none;
+    }
+
+    .axis-label.x-end {
+      right: -25px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--chalk-yellow);
+      font-weight: bold;
+    }
+
+    .axis-label.y-end {
+      top: -25px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: var(--chalk-yellow);
+      font-weight: bold;
+    }
+
+    /* Coordinate Grid Table */
+    .coordinate-grid {
+      display: grid;
+      grid-template-columns: repeat(11, 1fr);
+      grid-template-rows: repeat(11, 1fr);
+      width: 100%;
+      height: 100%;
+      border: 1px dashed rgba(255, 255, 255, 0.15);
+    }
+
+    .grid-cell {
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      position: relative;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 0.15s ease;
+    }
+
+    .grid-cell:hover {
+      background-color: rgba(255, 255, 255, 0.12);
+    }
+
+    /* Axes Highlight */
+    .grid-cell.on-x-axis {
+      border-bottom: 2px solid rgba(255, 255, 255, 0.6);
+    }
+
+    .grid-cell.on-y-axis {
+      border-right: 2px solid rgba(255, 255, 255, 0.6);
+    }
+
+    /* Coordinate values along axes */
+    .tick-label {
+      position: absolute;
+      font-family: var(--font-handwritten);
+      font-size: 0.75rem;
+      color: rgba(255, 255, 255, 0.4);
+      pointer-events: none;
+    }
+
+    .tick-label.x {
+      bottom: -18px;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+
+    .tick-label.y {
+      left: -18px;
+      top: 50%;
+      transform: translateY(-50%);
+    }
+
+    /* Guess State Styles */
+    .grid-cell.hit::before {
+      content: '🎯';
+      font-size: 1.5rem;
+      animation: pop-in 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      z-index: 2;
+    }
+
+    .grid-cell.hit {
+      background-color: rgba(255, 140, 50, 0.25) !important;
+      box-shadow: inset 0 0 10px rgba(255, 140, 50, 0.4);
+    }
+
+    .grid-cell.miss::before {
+      content: '✗';
+      font-family: var(--font-handwritten);
+      font-size: 1.4rem;
+      color: var(--chalk-white);
+      opacity: 0.75;
+      animation: pop-in 0.2s ease-out;
+    }
+
+    .grid-cell.miss {
+      background-color: rgba(255, 255, 255, 0.05);
+    }
+
+    .grid-cell.revealed::before {
+      content: '⚪';
+      font-size: 0.8rem;
+      color: var(--chalk-yellow);
+      opacity: 0.6;
+      animation: blink 1.5s infinite ease-in-out;
+    }
+
+    .grid-cell.revealed {
+      border: 1px dashed var(--chalk-yellow);
+    }
+
+    /* Controls & Sidebar */
+    .sidebar {
+      flex: 1;
+      min-width: 320px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* Status Board */
+    .status-panel {
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      border-radius: 8px;
+      padding: 20px;
+      background: rgba(0, 0, 0, 0.2);
+      position: relative;
+    }
+
+    .status-panel::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      pointer-events: none;
+      border-radius: 6px;
+    }
+
+    .stats-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 15px;
+    }
+
+    .stats-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .stat-label {
+      font-family: var(--font-handwritten);
+      font-size: 1.2rem;
+      color: var(--chalk-white);
+    }
+
+    .stat-value {
+      font-family: var(--font-handwritten);
+      font-size: 2.2rem;
+      font-weight: bold;
+      color: var(--chalk-yellow);
+      text-shadow: 0 0 5px rgba(255, 211, 105, 0.4);
+    }
+
+    .stat-value.timer-warning {
+      color: var(--chalk-red);
+      text-shadow: 0 0 5px rgba(255, 92, 92, 0.6);
+      animation: pulse-red 1s infinite alternate;
+    }
+
+    /* Progress bar */
+    .progress-container {
+      width: 100%;
+      height: 10px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 5px;
+      overflow: hidden;
+      margin-top: 5px;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 100%;
+      background: var(--chalk-orange);
+      box-shadow: 0 0 8px var(--chalk-orange);
+      transition: width 1s linear, background-color 0.5s ease;
+    }
+
+    /* Guess Input Section */
+    .input-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .input-group {
+      display: flex;
+      gap: 10px;
+    }
+
+    .chalk-input {
+      flex: 1;
+      background: rgba(0, 0, 0, 0.3);
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-radius: 6px;
+      padding: 12px 15px;
+      color: var(--chalk-white);
+      font-family: var(--font-handwritten);
+      font-size: 1.3rem;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+      text-align: center;
+      letter-spacing: 1px;
+    }
+
+    .chalk-input:focus {
+      border-color: var(--chalk-orange);
+      box-shadow: 0 0 8px rgba(255, 140, 50, 0.4);
+    }
+
+    .chalk-input::placeholder {
+      color: rgba(255, 255, 255, 0.3);
+      font-size: 1.1rem;
+    }
+
+    .chalk-btn {
+      font-family: var(--font-handwritten);
+      font-size: 1.2rem;
+      font-weight: bold;
+      color: var(--chalk-white);
+      background: transparent;
+      border: 2px solid var(--chalk-orange);
+      border-radius: 6px;
+      padding: 10px 25px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      text-shadow: 0 0 3px rgba(255, 255, 255, 0.3);
+      box-shadow: 0 4px 0 rgba(255, 140, 50, 0.2);
+    }
+
+    .chalk-btn:hover {
+      background: var(--chalk-orange);
+      color: #000;
+      box-shadow: 0 0 10px rgba(255, 140, 50, 0.5);
+      text-shadow: none;
+    }
+
+    .chalk-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 rgba(255, 140, 50, 0.2);
+    }
+
+    .chalk-btn.secondary {
+      border-color: var(--chalk-yellow);
+      color: var(--chalk-yellow);
+      box-shadow: 0 4px 0 rgba(255, 211, 105, 0.2);
+    }
+
+    .chalk-btn.secondary:hover {
+      background: var(--chalk-yellow);
+      color: #000;
+      box-shadow: 0 0 10px rgba(255, 211, 105, 0.5);
+    }
+
+    /* Message Log Board */
+    .message-log {
+      border: 1px dashed rgba(255, 255, 255, 0.15);
+      border-radius: 8px;
+      padding: 15px;
+      background: rgba(0, 0, 0, 0.1);
+      height: 150px;
+      overflow-y: auto;
+      font-family: var(--font-handwritten);
+      font-size: 0.95rem;
+      line-height: 1.4;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255,255,255,0.2) transparent;
+    }
+
+    .message-log::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    .message-log::-webkit-scrollbar-thumb {
+      background: rgba(255,255,255,0.2);
+      border-radius: 2px;
+    }
+
+    .log-item {
+      padding-bottom: 4px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+      animation: fade-in 0.25s ease-out;
+    }
+
+    .log-item.hit { color: var(--chalk-orange); }
+    .log-item.miss { color: rgba(255, 255, 255, 0.6); }
+    .log-item.info { color: var(--chalk-yellow); }
+    .log-item.error { color: var(--chalk-red); }
+
+    /* Overlay screens (Start, End) */
+    .game-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(27, 56, 43, 0.95);
+      backdrop-filter: blur(4px);
+      z-index: 100;
+      border-radius: 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 40px;
+      animation: fade-in 0.3s ease-out;
+    }
+
+    .game-overlay.hidden {
+      display: none;
+    }
+
+    .overlay-title {
+      font-family: var(--font-handwritten);
+      font-size: 2.8rem;
+      color: var(--chalk-yellow);
+      margin-bottom: 15px;
+      text-shadow: 0 0 10px rgba(255, 211, 105, 0.4);
+    }
+
+    .overlay-desc {
+      font-size: 1.1rem;
+      max-width: 500px;
+      line-height: 1.6;
+      margin-bottom: 30px;
+      color: var(--chalk-white);
+    }
+
+    .overlay-desc strong {
+      color: var(--chalk-orange);
+    }
+
+    .overlay-score-details {
+      font-family: var(--font-handwritten);
+      font-size: 1.5rem;
+      margin-bottom: 25px;
+      color: var(--chalk-white);
+    }
+
+    .overlay-score-details span {
+      font-size: 3rem;
+      color: var(--chalk-orange);
+      display: block;
+      font-weight: bold;
+      margin-top: 10px;
+    }
+
+    /* Footer styling */
+    footer {
+      margin-top: 20px;
+      text-align: center;
+      font-size: 0.85rem;
+      color: rgba(255, 255, 255, 0.3);
+      padding: 10px;
+      width: 100%;
+    }
+
+    footer a {
+      color: rgba(255, 255, 255, 0.5);
+      text-decoration: none;
+      transition: color 0.2s ease;
+    }
+
+    footer a:hover {
+      color: var(--chalk-yellow);
+    }
+
+    /* Animations */
+    @keyframes bounce {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-5px); }
+    }
+
+    @keyframes pop-in {
+      0% { transform: scale(0); opacity: 0; }
+      70% { transform: scale(1.2); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    @keyframes fade-in {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes pulse-red {
+      from { transform: scale(1); }
+      to { transform: scale(1.08); }
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 0.3; }
+      50% { opacity: 0.8; }
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 860px) {
+      .game-area {
+        flex-direction: column;
+        align-items: center;
+      }
+      .sidebar {
+        width: 100%;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .grid-wrapper {
+        width: 320px;
+        height: 320px;
+      }
+      h1 {
+        font-size: 2.2rem;
+      }
+      .chalkboard {
+        padding: 15px;
+      }
+      .axis-label {
+        font-size: 0.75rem;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="chalkboard">
+    <!-- Start Screen Overlay -->
+    <div id="start-overlay" class="game-overlay">
+      <h2 class="overlay-title">座標獵人 🏹</h2>
+      <p class="overlay-desc">
+        在一個 11×11 的直角座標系中（X軸與Y軸從 -5 到 5），隱藏著 <strong>10 個神祕目標</strong>。<br><br>
+        請在右側輸入猜測座標（例如：<code>2,-3</code>）或者<strong>直接在左側黑板上點擊格點</strong>來進行搜尋！<br>
+        你有 <strong>60 秒</strong> 的時間找出所有目標。準備好了嗎？
+      </p>
+      <button class="chalk-btn" onclick="startGame()">開始狩獵</button>
+    </div>
+
+    <!-- Game Over Screen Overlay -->
+    <div id="end-overlay" class="game-overlay hidden">
+      <h2 class="overlay-title" id="end-title">時間到！⏱️</h2>
+      <div class="overlay-score-details">
+        最終得分
+        <span id="final-score">0 / 10</span>
+      </div>
+      <p class="overlay-desc" id="end-message">
+        做得好！繼續練習，你一定會成為座標大師！
+      </p>
+      <button class="chalk-btn secondary" onclick="restartGame()">再玩一次</button>
+    </div>
+
+    <header>
+      <h1>座標獵人</h1>
+      <p class="subtitle">直角座標系練習 (x, y)</p>
+    </header>
+
+    <div class="game-area">
+      <!-- Coordinate Grid Left -->
+      <div class="grid-container">
+        <div class="grid-wrapper">
+          <!-- Axes Labels -->
+          <div class="axis-label x-end">X</div>
+          <div class="axis-label y-end">Y</div>
+          
+          <div class="coordinate-grid" id="grid">
+            <!-- Grid cells generated dynamically -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Control Sidebar Right -->
+      <div class="sidebar">
+        <!-- Status Bar -->
+        <div class="status-panel">
+          <div class="stats-row">
+            <div class="stat-label">剩餘時間：</div>
+            <div class="stat-value" id="timer-val">60s</div>
+          </div>
+          <div class="progress-container">
+            <div class="progress-bar" id="timer-bar"></div>
+          </div>
+          <div style="margin-top: 15px;" class="stats-row">
+            <div class="stat-label">擊中目標：</div>
+            <div class="stat-value" id="score-val">0 / 10</div>
+          </div>
+        </div>
+
+        <!-- Guess Input Form -->
+        <div class="input-panel">
+          <div class="input-group">
+            <input 
+              type="text" 
+              class="chalk-input" 
+              id="guess-input" 
+              placeholder="輸入座標 (如: 2,-3)" 
+              autocomplete="off"
+              onkeydown="if(event.key === 'Enter') makeGuess()"
+            >
+            <button class="chalk-btn" onclick="makeGuess()">搜尋</button>
+          </div>
+          <div style="display: flex; gap: 10px;">
+            <button class="chalk-btn secondary" style="flex: 1;" onclick="restartGame()">重新開始</button>
+          </div>
+        </div>
+
+        <!-- Log Panel -->
+        <div class="message-log" id="log">
+          <div class="log-item info">系統：點擊左側格點或輸入座標來尋找隱藏的 10 個目標！</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <p>© 2026 座標獵人 — 老師教學工具箱 | <a href="https://github.com/odachang2003-tech/202608database" target="_blank">GitHub Repository</a></p>
+  </footer>
+
+  <script>
+    // Constants & Game state
+    const GRID_MIN = -5;
+    const GRID_MAX = 5;
+    const GRID_SIZE = 11; // -5 to 5 is 11 elements
+    const TOTAL_TARGETS = 10;
+    const GAME_DURATION = 60; // seconds
+
+    let targets = []; // List of {x, y, found: false}
+    let guesses = []; // List of String "x,y"
+    let score = 0;
+    let timeLeft = GAME_DURATION;
+    let gameInterval = null;
+    let gameStatus = 'idle'; // 'idle', 'playing', 'ended'
+
+    // DOM Elements
+    const gridEl = document.getElementById('grid');
+    const timerValEl = document.getElementById('timer-val');
+    const timerBarEl = document.getElementById('timer-bar');
+    const scoreValEl = document.getElementById('score-val');
+    const guessInputEl = document.getElementById('guess-input');
+    const logEl = document.getElementById('log');
+    const startOverlayEl = document.getElementById('start-overlay');
+    const endOverlayEl = document.getElementById('end-overlay');
+    const finalScoreEl = document.getElementById('final-score');
+    const endTitleEl = document.getElementById('end-title');
+    const endMessageEl = document.getElementById('end-message');
+
+    // Init Board structure
+    function buildGrid() {
+      gridEl.innerHTML = '';
+      
+      // Rows top to bottom: Y from 5 down to -5
+      // Columns left to right: X from -5 up to 5
+      for (let y = GRID_MAX; y >= GRID_MIN; y--) {
+        for (let x = GRID_MIN; x <= GRID_MAX; x++) {
+          const cell = document.createElement('div');
+          cell.className = 'grid-cell';
+          cell.dataset.x = x;
+          cell.dataset.y = y;
+          
+          // Identify Axes
+          if (y === 0) cell.classList.add('on-x-axis');
+          if (x === 0) cell.classList.add('on-y-axis');
+          
+          // Add Tick Labels on Axes for readability
+          // Only show labels at non-zero points or origin on axes
+          if (y === 0 && x !== 0) {
+            const label = document.createElement('span');
+            label.className = 'tick-label x';
+            label.innerText = x;
+            cell.appendChild(label);
+          }
+          if (x === 0 && y !== 0) {
+            const label = document.createElement('span');
+            label.className = 'tick-label y';
+            label.innerText = y;
+            cell.appendChild(label);
+          }
+          if (x === 0 && y === 0) {
+            const label = document.createElement('span');
+            label.className = 'tick-label x';
+            label.style.bottom = '-18px';
+            label.style.left = 'auto';
+            label.style.right = '-15px';
+            label.innerText = '0';
+            cell.appendChild(label);
+          }
+
+          // Add cell click handler
+          cell.addEventListener('click', () => handleCellClick(x, y));
+          gridEl.appendChild(cell);
+        }
+      }
+    }
+
+    // Start Game
+    function startGame() {
+      buildGrid();
+      generateTargets();
+      guesses = [];
+      score = 0;
+      timeLeft = GAME_DURATION;
+      gameStatus = 'playing';
+      
+      scoreValEl.innerText = `0 / ${TOTAL_TARGETS}`;
+      timerValEl.innerText = `${timeLeft}s`;
+      timerValEl.classList.remove('timer-warning');
+      timerBarEl.style.width = '100%';
+      timerBarEl.style.backgroundColor = 'var(--chalk-orange)';
+      guessInputEl.value = '';
+      guessInputEl.disabled = false;
+      
+      logEl.innerHTML = '';
+      addLog('遊戲開始！找出隱藏在黑板上的 10 個座標目標。', 'info');
+      
+      startOverlayEl.classList.add('hidden');
+      endOverlayEl.classList.add('hidden');
+      
+      // Focus Input
+      guessInputEl.focus();
+
+      // Start Countdown Timer
+      clearInterval(gameInterval);
+      gameInterval = setInterval(updateTimer, 1000);
+    }
+
+    // Restart game
+    function restartGame() {
+      clearInterval(gameInterval);
+      startGame();
+    }
+
+    // Generate random coordinates
+    function generateTargets() {
+      targets = [];
+      while (targets.length < TOTAL_TARGETS) {
+        const x = Math.floor(Math.random() * (GRID_MAX - GRID_MIN + 1)) + GRID_MIN;
+        const y = Math.floor(Math.random() * (GRID_MAX - GRID_MIN + 1)) + GRID_MIN;
+        
+        // Ensure coordinate is unique
+        if (!targets.some(t => t.x === x && t.y === y)) {
+          targets.push({ x, y, found: false });
+        }
+      }
+    }
+
+    // Handle Click on Grid Cell
+    function handleCellClick(x, y) {
+      if (gameStatus !== 'playing') return;
+      
+      // Auto fill input & auto guess (Premium user experience)
+      guessInputEl.value = `${x},${y}`;
+      processGuess(x, y);
+    }
+
+    // Process typed or clicked guess
+    function makeGuess() {
+      if (gameStatus !== 'playing') return;
+      
+      const inputVal = guessInputEl.value.trim();
+      
+      // Regular expression to parse formats like: "2,-3", "(2,-3)", " 2 , -3 "
+      const regex = /^\(?\s*(-?\d+)\s*,\s*(-?\d+)\s*\)?$/;
+      const match = inputVal.match(regex);
+      
+      if (!match) {
+        addLog(`格式錯誤："${inputVal}"。請輸入如 "2,-3" 格式的整數座標！`, 'error');
+        guessInputEl.value = '';
+        guessInputEl.focus();
+        return;
+      }
+      
+      const x = parseInt(match[1], 10);
+      const y = parseInt(match[2], 10);
+      
+      processGuess(x, y);
+      guessInputEl.value = '';
+      guessInputEl.focus();
+    }
+
+    function processGuess(x, y) {
+      // Validate bounds
+      if (x < GRID_MIN || x > GRID_MAX || y < GRID_MIN || y > GRID_MAX) {
+        addLog(`超出範圍：(${x}, ${y})。座標數值必須在 -5 到 5 之間！`, 'error');
+        return;
+      }
+
+      const coordStr = `${x},${y}`;
+      
+      // Check if already guessed
+      if (guesses.includes(coordStr)) {
+        addLog(`重複尋找：你已經搜過座標 (${x}, ${y}) 了！`, 'info');
+        return;
+      }
+      
+      guesses.push(coordStr);
+      
+      // Find Cell in Grid
+      const cell = document.querySelector(`.grid-cell[data-x="${x}"][data-y="${y}"]`);
+      
+      // Check if it is a hit
+      const targetIndex = targets.findIndex(t => t.x === x && t.y === y);
+      
+      if (targetIndex !== -1) {
+        // HIT!
+        targets[targetIndex].found = true;
+        score++;
+        scoreValEl.innerText = `${score} / ${TOTAL_TARGETS}`;
+        
+        if (cell) {
+          cell.classList.remove('miss');
+          cell.classList.add('hit');
+        }
+        
+        addLog(`🎯 擊中目標！發現座標 (${x}, ${y})！`, 'hit');
+        playChirpEffect(true);
+        
+        // Check Win Condition
+        if (score === TOTAL_TARGETS) {
+          endGame(true);
+        }
+      } else {
+        // MISS
+        if (cell) {
+          cell.classList.add('miss');
+        }
+        addLog(`✗ 落空：座標 (${x}, ${y}) 空無一物。`, 'miss');
+        playChirpEffect(false);
+      }
+    }
+
+    // Logger
+    function addLog(message, type) {
+      const item = document.createElement('div');
+      item.className = `log-item ${type}`;
+      item.innerText = `[${new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', second:'2-digit'})}] ${message}`;
+      logEl.appendChild(item);
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    // Sound effect simulation via Visual Animation (since audio policies differ across browsers)
+    function playChirpEffect(isHit) {
+      // Add dynamic bounce to stats or board elements
+      const panel = document.querySelector('.status-panel');
+      if (isHit) {
+        panel.style.boxShadow = '0 0 20px rgba(255, 140, 50, 0.4)';
+        setTimeout(() => { panel.style.boxShadow = 'none'; }, 300);
+      }
+    }
+
+    // Timer loop
+    function updateTimer() {
+      if (gameStatus !== 'playing') return;
+      
+      timeLeft--;
+      timerValEl.innerText = `${timeLeft}s`;
+      
+      // Update Timer Bar
+      const pct = (timeLeft / GAME_DURATION) * 100;
+      timerBarEl.style.width = `${pct}%`;
+      
+      if (timeLeft <= 10) {
+        timerValEl.classList.add('timer-warning');
+        timerBarEl.style.backgroundColor = 'var(--chalk-red)';
+      }
+      
+      if (timeLeft <= 0) {
+        endGame(false);
+      }
+    }
+
+    // End Game
+    function endGame(isWin) {
+      clearInterval(gameInterval);
+      gameStatus = 'ended';
+      guessInputEl.disabled = true;
+      
+      finalScoreEl.innerText = `${score} / ${TOTAL_TARGETS}`;
+      
+      if (isWin) {
+        endTitleEl.innerHTML = '🎉 完美狩獵！';
+        endMessageEl.innerHTML = `太厲害了！你僅用了 <strong>${GAME_DURATION - timeLeft} 秒</strong> 就找出了所有 10 個座標目標，實至名歸的座標大師！`;
+      } else {
+        endTitleEl.innerHTML = '⏱️ 時間終了！';
+        endMessageEl.innerHTML = `時間到了！你找到了 <strong>${score} / 10</strong> 個目標。別灰心，再試一次，你一定會做得更好！`;
+        
+        // Reveal remaining hidden targets (Dashed Orange layout)
+        revealRemainingTargets();
+      }
+      
+      endOverlayEl.classList.remove('hidden');
+    }
+
+    // Reveal targets after game ends
+    function revealRemainingTargets() {
+      targets.forEach(t => {
+        if (!t.found) {
+          const cell = document.querySelector(`.grid-cell[data-x="${t.x}"][data-y="${t.y}"]`);
+          if (cell) {
+            cell.classList.add('revealed');
+          }
+        }
+      });
+      addLog('系統：剩餘的隱藏目標已在黑板上用白色虛線圈 (⚪) 標示出來。', 'info');
+    }
+
+    // Run grid build at load
+    window.onload = buildGrid;
+  </script>
+</body>
+</html>
